@@ -241,3 +241,19 @@
   .day-num { font-size: 10px; }
   .day-dow { font-size: 8px; }
 }
+
+/* -- Drag-select -- */
+.gantt-grid-inner { cursor: crosshair; user-select: none; }
+
+.gantt-sel-rect {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  border: 2px solid #b5e61d;
+  border-radius: 2px;
+  background: rgba(181, 230, 29, 0.08);
+  box-sizing: border-box;
+}
+.gantt-sel-rect.draft { border-style: dashed; }
+
+.entry-block.dimmed { opacity: 0.3; }

@@ -36,6 +36,9 @@ function MonthView({ year, month, onChangeView }) {
   const [visible, setVisible] = useState(() => new Set(STACK_ORDER));
   // Day-range filter from drag-on-bar; null = whole month.
   const [selectedRange, setSelectedRange] = useState(null);
+  // Gantt drag-select result: { totals, dayCount } for exactly the selected
+  // day x time area, or null. Only drives the panel while on the Gantt view.
+  const [ganttSel, setGanttSel] = useState(null);
   // Gantt-only PE overlay toggle. Default off — School is also orange.
   const [showPe, setShowPe] = useState(false);
 
@@ -101,6 +104,7 @@ function MonthView({ year, month, onChangeView }) {
 
   // Per-activity monthly totals — restricted to the selected day-range when active.
   const monthlyTotals = useMemo(() => {
+    if (view === 'gantt' && ganttSel) return ganttSel.totals;
     const totals = {};
     for (const dateKey of Object.keys(dailyTotals)) {
       if (selectedRange) {
@@ -114,9 +118,11 @@ function MonthView({ year, month, onChangeView }) {
       }
     }
     return totals;
-  }, [dailyTotals, selectedRange]);
+  }, [dailyTotals, selectedRange, view, ganttSel]);
 
-  const dayCount = selectedRange
+  const dayCount = view === 'gantt' && ganttSel
+    ? ganttSel.dayCount
+    : selectedRange
     ? (selectedRange.end - selectedRange.start + 1)
     : daysInMonth;
 
@@ -317,6 +323,7 @@ function MonthView({ year, month, onChangeView }) {
                   entriesByDate={entriesByDate}
                   visible={visible}
                   showPe={showPe}
+                  onSelectionChange={setGanttSel}
                 />
               </div>
             )}

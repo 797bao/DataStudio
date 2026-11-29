@@ -85,6 +85,44 @@ function layoutDay(entries) {
 
 const HOUR_TICKS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24];
 
+// Merge [start,end] minute intervals so overlapping Shift-selections on the
+// same day never count the same minutes twice.
+function mergeIntervals(list) {
+  const sorted = [...list].sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [a, b] of sorted) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+// Hours per activity for exactly the selected area: each session is clipped
+// to the selected time window(s) on each selected day.
+function selectionTotals(rects, entriesForDay, daysInMonth) {
+  const totals = {};
+  const daysCovered = new Set();
+  for (let d = 1; d <= daysInMonth; d++) {
+    const windows = mergeIntervals(
+      rects.filter((r) => d >= r.d0 && d <= r.d1).map((r) => [r.m0, r.m1])
+    );
+    if (!windows.length) continue;
+    daysCovered.add(d);
+    for (const e of entriesForDay(d)) {
+      const s0 = parseMin(e.start);
+      const s1 = parseMin(e.end);
+      if (s1 <= s0) continue;
+      let mins = 0;
+      for (const [w0, w1] of windows) {
+        mins += Math.max(0, Math.min(s1, w1) - Math.max(s0, w0));
+      }
+      if (mins > 0) totals[e.activity] = (totals[e.activity] || 0) + mins / 60;
+    }
+  }
+  return { totals, dayCount: daysCovered.size };
+}
+
 function formatHour12(h) {
   if (h === 0 || h === 24) return '12 AM';
   if (h === 12) return '12 PM';
@@ -96,7 +134,7 @@ function formatHour12(h) {
 // fits in a tighter column than "12 AM"/"2 PM".
 function formatHour24(h) { return String(h); }
 
-function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe = false }) {
+function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe = false, onSelectionChange }) {
   const ym = `${year}-${String(month).padStart(2, '0')}`;
   const isMobile = useIsMobile();
 
@@ -158,6 +196,102 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
     tt.style.left = `${left}px`;
   }, [tooltip]);
 
+  // -- Drag-select (rectangles in day x time space) --
+  // Drag = new selection, Shift+drag = add another, click on empty space =
+  // clear. Each rect is { d0, d1 (1-based days), m0, m1 (minutes) }.
+  const colsRef = useRef(null);
+  const [rects, setRects] = useState([]);
+  const [draft, setDraft] = useState(null);
+  const dragRef = useRef(null);
+
+  useEffect(() => { setRects([]); setDraft(null); }, [ym]);
+
+  const pointToCell = (clientX, clientY) => {
+    const cols = colsRef.current;
+    if (!cols) return null;
+    const colRect = cols.getBoundingClientRect();
+    const track = cols.querySelector('.gantt-track');
+    const trackRect = track ? track.getBoundingClientRect() : colRect;
+    const fx = (clientX - colRect.left) / colRect.width;
+    const fy = (clientY - trackRect.top) / trackRect.height;
+    const d = Math.min(daysInMonth, Math.max(1, Math.floor(fx * daysInMonth) + 1));
+    // Snap to 15 min — sessions are logged in quarter hours, so the totals
+    // stay clean (no 2.9h from a box edge landing mid-quarter).
+    const m = Math.min(1440, Math.max(0, Math.round((fy * 1440) / 15) * 15));
+    return { d, m };
+  };
+
+  const normalize = (a, b) => ({
+    d0: Math.min(a.d, b.d), d1: Math.max(a.d, b.d),
+    m0: Math.min(a.m, b.m), m1: Math.max(a.m, b.m),
+  });
+
+  const onMouseDown = (e) => {
+    if (e.button !== 0) return;
+    const pt = pointToCell(e.clientX, e.clientY);
+    if (!pt) return;
+    e.preventDefault(); // no text selection while dragging
+    dragRef.current = { start: pt, x: e.clientX, y: e.clientY, shift: e.shiftKey, moved: false };
+    setTooltip(null);
+  };
+
+  useEffect(() => {
+    const move = (e) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      drag.moved = true;
+      const pt = pointToCell(e.clientX, e.clientY);
+      if (pt) setDraft(normalize(drag.start, pt));
+    };
+    const up = (e) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      dragRef.current = null;
+      if (!drag.moved) {
+        // A plain click clears; a Shift-click keeps the existing selection.
+        if (!drag.shift) setRects([]);
+        setDraft(null);
+        return;
+      }
+      const pt = pointToCell(e.clientX, e.clientY);
+      const r = pt ? normalize(drag.start, pt) : null;
+      setDraft(null);
+      if (!r || r.m1 - r.m0 < 1) return;
+      setRects((prev) => (drag.shift ? [...prev, r] : [r]));
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    return () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+  }, [daysInMonth]);
+
+  // Every entry of a day (all activities, PE included). The totals panel
+  // applies the visible / ONLY filter itself, same as for month totals.
+  const entriesForDay = (d) => {
+    const all = entriesByDate[`${ym}-${String(d).padStart(2, '0')}`] || [];
+    return Array.isArray(all) ? all : Object.values(all);
+  };
+
+  useEffect(() => {
+    if (!onSelectionChange) return;
+    onSelectionChange(rects.length ? selectionTotals(rects, entriesForDay, daysInMonth) : null);
+  }, [rects, entriesByDate, daysInMonth]);
+
+  // Does a render block touch any committed rect? Untouched blocks dim.
+  const blockSelected = (d, b) =>
+    rects.some((r) => d >= r.d0 && d <= r.d1 && b.endMin > r.m0 && b.startMin < r.m1);
+
+  // Track spans 4px from the top to 34px from the bottom (8px gap + 22px labels).
+  const rectStyle = (r) => ({
+    left: `${((r.d0 - 1) / daysInMonth) * 100}%`,
+    width: `${((r.d1 - r.d0 + 1) / daysInMonth) * 100}%`,
+    top: `calc(4px + (100% - 34px) * ${r.m0 / 1440})`,
+    height: `calc((100% - 34px) * ${(r.m1 - r.m0) / 1440})`,
+  });
+
   const days = useMemo(() => {
     const out = [];
     for (let d = 1; d <= daysInMonth; d++) {
@@ -189,7 +323,7 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
       </div>
 
       <div className="gantt-grid">
-        <div className="gantt-grid-inner">
+        <div className="gantt-grid-inner" onMouseDown={onMouseDown}>
           <div className="gantt-grid-bg">
             {HOUR_TICKS.slice(1, -1).map((h) => (
               <div key={h} className="hgrid" style={{ top: `${(h / 24) * 100}%` }} />
@@ -202,7 +336,7 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
             )}
           </div>
 
-          <div className="gantt-cols">
+          <div className="gantt-cols" ref={colsRef}>
           {days.map(({ d, dow, blocks }) => {
             const isToday = todayDay === d;
             return (
@@ -215,9 +349,11 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
                     return (
                       <div
                         key={i}
-                        className={`entry-block${isPe ? ' pe-overlay' : ''}`}
-                        onMouseEnter={(e) => showTooltip(b.entry, e)}
-                        onMouseMove={(e) => showTooltip(b.entry, e)}
+                        className={`entry-block${isPe ? ' pe-overlay' : ''}${
+                          rects.length && !blockSelected(d, b) ? ' dimmed' : ''
+                        }`}
+                        onMouseEnter={(e) => { if (!dragRef.current) showTooltip(b.entry, e); }}
+                        onMouseMove={(e) => { if (!dragRef.current) showTooltip(b.entry, e); }}
                         onMouseLeave={() => setTooltip(null)}
                         style={{
                           top: `${(b.startMin / 1440) * 100}%`,
@@ -239,10 +375,14 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
             );
           })}
         </div>
+          {rects.map((r, i) => (
+            <div key={i} className="gantt-sel-rect" style={rectStyle(r)} />
+          ))}
+          {draft && <div className="gantt-sel-rect draft" style={rectStyle(draft)} />}
         </div>
       </div>
 
-      {tooltip && (
+      {tooltip && !draft && (
         <div
           ref={tooltipRef}
           className="gantt-tooltip"
