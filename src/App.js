@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { onAuthStateChanged, signInWithPopup, signInWithCustomToken, signOut } from 'firebase/auth';
+import { onAuthStateChanged, signInWithPopup, signInWithCustomToken, signInWithCredential, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { ref, onValue, set as fbSet } from 'firebase/database';
 import { auth, googleProvider, database } from './firebase';
 import { OWNER_UID } from './activities';
@@ -61,12 +61,19 @@ function App() {
   }, []);
 
   // Widget WebView auto-auth: Google's OAuth popup is blocked inside Android
-  // WebViews, so the MyStats app appends ?authToken=<owner custom JWT> and we
-  // sign in with it directly. Firebase persistence keeps the session after.
+  // WebViews, so the MyStats app appends ?googleIdToken=<the phone's Google
+  // sign-in> and we sign in with it directly. Firebase persistence keeps the session after.
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get('authToken');
-    if (token) {
-      signInWithCustomToken(auth, token)
+    const params = new URLSearchParams(window.location.search);
+    // googleIdToken: the phone's Google sign-in (current). authToken: a
+    // custom token, still accepted from older callers.
+    const googleIdToken = params.get('googleIdToken');
+    const token = params.get('authToken');
+    const signIn = googleIdToken
+      ? signInWithCredential(auth, GoogleAuthProvider.credential(googleIdToken))
+      : token ? signInWithCustomToken(auth, token) : null;
+    if (signIn) {
+      signIn
         .catch(console.error)
         .finally(() => {
           window.history.replaceState(null, '', window.location.pathname + window.location.hash);
