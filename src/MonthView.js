@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ACTIVITY_BY_ID,
+  DAY_GOALS,
+  DAY_GOAL_BY_ID,
   PE_ACTIVITY,
   DATA_START_YEAR,
   DATA_START_MONTH,
@@ -10,6 +12,7 @@ import {
 import { useMonthData } from './useMonthData';
 import { useEntriesData } from './useEntriesData';
 import { useGoals } from './useGoals';
+import { useLoggedDays } from './useLoggedDays';
 import StackedBarChart from './StackedBarChart';
 import GanttChart from './GanttChart';
 import MonthYearPicker from './MonthYearPicker';
@@ -49,6 +52,8 @@ function MonthView({ year, month, onChangeView }) {
   const { data: dailyTotals, loaded: totalsLoaded } = useMonthData(ym);
   const { data: entriesByDate, loaded: entriesLoaded } = useEntriesData(ym);
   const { goals, setGoal, removeGoal } = useGoals(ym);
+  // Days with a cardio / workout logged, for the day-count goals
+  const loggedDays = useLoggedDays(year, month);
   // Loading state matches whichever view is active
   const loading = view === 'gantt' ? !entriesLoaded : !totalsLoaded;
 
@@ -185,8 +190,22 @@ function MonthView({ year, month, onChangeView }) {
   const startAddGoal = () => setEditingGoal({ activityId: '', target: 30, isNew: true });
   const startEditGoal = (id, target) => setEditingGoal({ activityId: id, target, isNew: false });
   const cancelGoal = () => setEditingGoal(null);
+  // Picking a goal: switching between an hours goal and a day goal resets the
+  // number to that kind's default (30 hours / 20 days), since "30" means
+  // something very different in each.
+  const pickGoal = (id) => {
+    const wasDay = !!DAY_GOAL_BY_ID[editingGoal.activityId];
+    const isDay = !!DAY_GOAL_BY_ID[id];
+    let target = editingGoal.target;
+    if (!editingGoal.activityId || wasDay !== isDay) target = isDay ? Math.min(20, daysInMonth) : 30;
+    setEditingGoal({ ...editingGoal, activityId: id, target });
+  };
+  const editingDayGoal = !!(editingGoal && DAY_GOAL_BY_ID[editingGoal.activityId]);
+  const goalTargetValid = !!editingGoal && editingGoal.target > 0 && (
+    !editingDayGoal || (Number.isInteger(editingGoal.target) && editingGoal.target <= daysInMonth)
+  );
   const saveGoal = () => {
-    if (!editingGoal || !editingGoal.activityId || editingGoal.target <= 0) return;
+    if (!editingGoal || !editingGoal.activityId || !goalTargetValid) return;
     setGoal(editingGoal.activityId, editingGoal.target);
     setEditingGoal(null);
   };
@@ -361,33 +380,52 @@ function MonthView({ year, month, onChangeView }) {
               <div className="goal-editor">
                 <select
                   value={editingGoal.activityId}
-                  onChange={(e) => setEditingGoal({ ...editingGoal, activityId: e.target.value })}
+                  onChange={(e) => pickGoal(e.target.value)}
                   disabled={!editingGoal.isNew}
                 >
-                  <option value="">Select activity…</option>
-                  {ACTIVITIES.map((a) => (
-                    <option
-                      key={a.id}
-                      value={a.id}
-                      disabled={editingGoal.isNew && goals[a.id] != null}
-                    >
-                      {a.label}
-                    </option>
-                  ))}
+                  <option value="">Select goal…</option>
+                  <optgroup label="Days (counts once per day)">
+                    {DAY_GOALS.map((g) => (
+                      <option
+                        key={g.id}
+                        value={g.id}
+                        disabled={editingGoal.isNew && goals[g.id] != null}
+                      >
+                        {g.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Hours">
+                    {ACTIVITIES.map((a) => (
+                      <option
+                        key={a.id}
+                        value={a.id}
+                        disabled={editingGoal.isNew && goals[a.id] != null}
+                      >
+                        {a.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
-                <input
-                  type="number"
-                  min="0.5"
-                  step="0.5"
-                  value={editingGoal.target}
-                  onChange={(e) => setEditingGoal({ ...editingGoal, target: Number(e.target.value) })}
-                  placeholder="Hours"
-                />
+                <div className="goal-input-row">
+                  <input
+                    type="number"
+                    min={editingDayGoal ? 1 : 0.5}
+                    max={editingDayGoal ? daysInMonth : undefined}
+                    step={editingDayGoal ? 1 : 0.5}
+                    value={editingGoal.target}
+                    onChange={(e) => setEditingGoal({ ...editingGoal, target: Number(e.target.value) })}
+                    placeholder={editingDayGoal ? 'Days' : 'Hours'}
+                  />
+                  <span className="goal-input-unit">
+                    {editingDayGoal ? `of ${daysInMonth} days` : 'hours'}
+                  </span>
+                </div>
                 <div className="goal-editor-actions">
                   <div className="goal-editor-row">
                     <button
                       className="goal-save"
-                      disabled={!editingGoal.activityId || editingGoal.target <= 0}
+                      disabled={!editingGoal.activityId || !goalTargetValid}
                       onClick={saveGoal}
                     >
                       Save
@@ -404,7 +442,38 @@ function MonthView({ year, month, onChangeView }) {
                 {Object.keys(goals).length === 0 && (
                   <div className="goals-empty">No goals set</div>
                 )}
-                {Object.entries(goals).map(([id, target]) => {
+                {Object.entries(goals)
+                  // day goals first, then hour goals (each in stored order)
+                  .sort(([x], [y]) => (DAY_GOAL_BY_ID[y] ? 1 : 0) - (DAY_GOAL_BY_ID[x] ? 1 : 0))
+                  .map(([id, target]) => {
+                  const g = DAY_GOAL_BY_ID[id];
+                  if (g) {
+                    const done = loggedDays[g.source].length;
+                    const pct = target > 0 ? (done / target) * 100 : 0;
+                    const isThisMonth = year === currentYear && month === currentMonth;
+                    const daysLeft = isThisMonth ? daysInMonth - now.getDate() + 1 : null;
+                    return (
+                      <div
+                        key={id}
+                        className="goal-badge goal-badge-days"
+                        style={{ background: g.color, color: g.labelColor }}
+                        onClick={() => startEditGoal(id, target)}
+                        title={`${g.label}: ${done} of ${target} days`
+                          + (daysLeft != null ? ` · ${daysLeft} days left incl. today` : '')
+                          + ' · click to edit'}
+                      >
+                        <div className="goal-current">
+                          {loggedDays.loaded ? done : '…'}
+                          <span className="goal-of"> / {target}</span>
+                        </div>
+                        <div className="goal-target">
+                          {g.label}
+                          <br />
+                          {pct.toFixed(1)}%
+                        </div>
+                      </div>
+                    );
+                  }
                   const a = ACTIVITY_BY_ID[id];
                   if (!a) return null;
                   const current = monthlyTotalsFull[id] || 0;

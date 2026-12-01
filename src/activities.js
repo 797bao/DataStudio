@@ -29,6 +29,20 @@ export const PE_ACTIVITY = { id: 'PE', label: 'PE', color: '#ff9900', labelColor
 export const ALL_ACTIVITIES = [...ACTIVITIES, PE_ACTIVITY];
 export const ACTIVITY_BY_ID = Object.fromEntries(ALL_ACTIVITIES.map(a => [a.id, a]));
 
+// Day-count goals ("20 cardio days this month"): consistency, not hours.
+// A day counts once if anything is logged that day, however many sessions.
+//   CardioDays   - cardio/<yyyy>/<mm>/<yyyymmdd>   (jogging, elliptical, ...;
+//                  the same days that earn the Mana stat)
+//   StrengthDays - workouts/<yyyy>/<mm>/<yyyymmdd> (any logged workout; the
+//                  Power stat only counts Todoist "Strength" check-offs, which
+//                  miss about half of the logged sessions)
+// Stored next to the hour goals: goals/<yyyy-mm>/<id> = number of days.
+export const DAY_GOALS = [
+  { id: 'CardioDays',   label: 'Daily Cardio',   short: 'cardio',   source: 'cardio',   color: '#cadcfd', labelColor: '#000' },
+  { id: 'StrengthDays', label: 'Daily Strength', short: 'strength', source: 'workouts', color: '#69a84e', labelColor: '#fff' },
+];
+export const DAY_GOAL_BY_ID = Object.fromEntries(DAY_GOALS.map(g => [g.id, g]));
+
 // Activities to render in the default stacked bar (PE excluded).
 export const STACK_ORDER = ACTIVITIES.map(a => a.id);
 

@@ -309,6 +309,31 @@
   cursor: not-allowed;
 }
 
+/* Target input + its unit ("hours" / "of 31 days") */
+.goal-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.goal-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.goal-input-unit {
+  color: #9aa0a6;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Day-count goal badge: "12 / 20" on the left, name + % on the right */
+.goal-of {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
 .goal-editor-actions {
   display: flex;
   flex-direction: column;
