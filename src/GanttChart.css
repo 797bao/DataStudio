@@ -131,6 +131,18 @@
   border: 1.5px solid #ff9900;
 }
 
+/* Sleep overlay — same see-through hatch as PE, in yellow. */
+.entry-block.sleep-overlay {
+  background: repeating-linear-gradient(
+    -45deg,
+    #ffd600 0,
+    #ffd600 3px,
+    rgba(255, 214, 0, 0.12) 3px,
+    rgba(255, 214, 0, 0.12) 7px
+  );
+  border: 1.5px solid #ffd600;
+}
+
 /* ── Custom hover tooltip (matches bar-chart styling, no native delay) ── */
 .gantt-tooltip {
   position: absolute;

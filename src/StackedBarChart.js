@@ -13,6 +13,21 @@ function withAlpha(hex, alpha) {
   return hex.slice(0, 7) + alpha;
 }
 
+// Diagonal stripes (solid 3px, 12% tint 4px) as a canvas pattern.
+function hatch(ctx, color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 10;
+  const g = c.getContext('2d');
+  g.fillStyle = withAlpha(color, '1f');
+  g.fillRect(0, 0, 10, 10);
+  g.strokeStyle = color;
+  g.lineWidth = 3;
+  for (const o of [-10, 0, 10]) {
+    g.beginPath(); g.moveTo(o, 10); g.lineTo(o + 10, 0); g.stroke();
+  }
+  return ctx.createPattern(c, 'repeat');
+}
+
 function StackedBarChart({
   year,
   month,
@@ -90,6 +105,20 @@ function StackedBarChart({
           const day = dailyTotals[dateKey] || {};
           data.push(day[a.id] || 0);
         }
+        if (a.overlay) {
+          // Overlays (Sleep) get the Gantt's see-through hatch: stripes +
+          // a solid outline, faded like everything else outside a range.
+          return {
+            label: a.label,
+            data,
+            backgroundColor: data.map((_, idx) => hatch(ctx, colorForIdx(a.color, idx))),
+            borderColor: data.map((_, idx) => colorForIdx(a.color, idx)),
+            borderWidth: 1.5,
+            borderSkipped: false,
+            stack: 'hours',
+            _activity: a,
+          };
+        }
         return {
           label: a.label,
           data,
@@ -150,7 +179,7 @@ function StackedBarChart({
               },
               label: (ctx) => {
                 if (!ctx.parsed.y) return null;
-                return `${ctx.dataset.label}: ${ctx.parsed.y}h`;
+                return `${ctx.dataset.label}: ${Math.round(ctx.parsed.y * 100) / 100}h`;
               },
               // Sum every segment of this stacked bar so the tooltip ends with the
               // total for the day on top of the per-segment lines.
@@ -159,6 +188,7 @@ function StackedBarChart({
                 const idx = items[0].dataIndex;
                 let total = 0;
                 for (const ds of items[0].chart.data.datasets) {
+                  if (ds._activity && ds._activity.overlay) continue; // sleep isn't activity time
                   total += ds.data[idx] || 0;
                 }
                 return `Total: ${(Math.round(total * 100) / 100)}h`;

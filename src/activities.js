@@ -26,7 +26,11 @@ export const ACTIVITIES = [
 // and in the Gantt (where parallel activities are the whole point).
 export const PE_ACTIVITY = { id: 'PE', label: 'PE', color: '#ff9900', labelColor: '#000' };
 
-export const ALL_ACTIVITIES = [...ACTIVITIES, PE_ACTIVITY];
+// Sleep (Withings, sleepLog) - opt-in overlay via the month view's Sleep
+// box. Like PE it never counts toward Total / Avg / Ratio.
+export const SLEEP_ACTIVITY = { id: 'Sleep', label: 'Sleep', color: '#ffd600', labelColor: '#fff', overlay: true };
+
+export const ALL_ACTIVITIES = [...ACTIVITIES, PE_ACTIVITY, SLEEP_ACTIVITY];
 export const ACTIVITY_BY_ID = Object.fromEntries(ALL_ACTIVITIES.map(a => [a.id, a]));
 
 // Day-count goals ("20 cardio days this month"): consistency, not hours.

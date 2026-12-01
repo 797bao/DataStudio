@@ -33,6 +33,35 @@
   justify-self: end;
 }
 
+.header-right { align-items: center; gap: 8px; }
+
+/* Sleep box (top right) — yellow, matches the sleep hatch in the charts. */
+.sleep-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  color: #9aa0a6;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.sleep-toggle:hover { background: rgba(255, 214, 0, 0.08); }
+.sleep-toggle input { display: none; }
+.sleep-toggle .sleep-box {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffd600;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+.sleep-toggle.on { color: #ffd600; }
+.sleep-toggle.on .sleep-box {
+  background: repeating-linear-gradient(-45deg, #ffd600 0, #ffd600 2px, rgba(255, 214, 0, 0.15) 2px, rgba(255, 214, 0, 0.15) 4px);
+}
+
 .month-body {
   display: flex;
   flex: 1;

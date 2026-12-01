@@ -4,6 +4,7 @@ import {
   DAY_GOALS,
   DAY_GOAL_BY_ID,
   PE_ACTIVITY,
+  SLEEP_ACTIVITY,
   DATA_START_YEAR,
   DATA_START_MONTH,
   activitiesForYear,
@@ -13,6 +14,7 @@ import { useMonthData } from './useMonthData';
 import { useEntriesData } from './useEntriesData';
 import { useGoals } from './useGoals';
 import { useLoggedDays } from './useLoggedDays';
+import { useSleepData } from './useSleepData';
 import StackedBarChart from './StackedBarChart';
 import GanttChart from './GanttChart';
 import MonthYearPicker from './MonthYearPicker';
@@ -44,13 +46,43 @@ function MonthView({ year, month, onChangeView }) {
   const [ganttSel, setGanttSel] = useState(null);
   // Gantt-only PE overlay toggle. Default off — School is also orange.
   const [showPe, setShowPe] = useState(false);
+  // Sleep box (top right): adds Withings sleep to the bars, the Gantt
+  // (yellow hatch) and the panel. Off = no sign of sleep anywhere.
+  const [showSleep, setShowSleep] = useState(false);
+  const withSleep = (ids) => new Set(showSleep ? [...ids, 'Sleep'] : ids);
+  const toggleSleep = () => {
+    const on = !showSleep;
+    setShowSleep(on);
+    setVisible((prev) => {
+      const next = new Set(prev);
+      if (on) next.add('Sleep'); else next.delete('Sleep');
+      return next.size ? next : new Set(STACK_ORDER);
+    });
+  };
 
   const ym = `${year}-${String(month).padStart(2, '0')}`;
   const daysInMonth = new Date(year, month, 0).getDate();
 
   // Cached, persistent subscriptions
-  const { data: dailyTotals, loaded: totalsLoaded } = useMonthData(ym);
-  const { data: entriesByDate, loaded: entriesLoaded } = useEntriesData(ym);
+  const { data: activityTotals, loaded: totalsLoaded } = useMonthData(ym);
+  const { data: activityEntries, loaded: entriesLoaded } = useEntriesData(ym);
+  const sleep = useSleepData(ym, showSleep);
+  // Sleep folded into the same per-day shapes the charts and totals use.
+  const dailyTotals = useMemo(() => {
+    if (!showSleep) return activityTotals;
+    const out = { ...activityTotals };
+    for (const [d, hrs] of Object.entries(sleep.totals)) out[d] = { ...(out[d] || {}), Sleep: hrs };
+    return out;
+  }, [activityTotals, sleep, showSleep]);
+  const entriesByDate = useMemo(() => {
+    if (!showSleep) return activityEntries;
+    const out = { ...activityEntries };
+    for (const [d, list] of Object.entries(sleep.entries)) {
+      const cur = out[d] ? (Array.isArray(out[d]) ? out[d] : Object.values(out[d])) : [];
+      out[d] = [...cur, ...list];
+    }
+    return out;
+  }, [activityEntries, sleep, showSleep]);
   const { goals, setGoal, removeGoal } = useGoals(ym);
   // Days with a cardio / workout logged, for the day-count goals
   const loggedDays = useLoggedDays(year, month);
@@ -59,7 +91,7 @@ function MonthView({ year, month, onChangeView }) {
 
   // Reset filter + day-range when month changes
   useEffect(() => {
-    setVisible(new Set(STACK_ORDER));
+    setVisible(withSleep(STACK_ORDER));
     setSelectedRange(null);
     setShowPe(false);
   }, [year, month]);
@@ -72,7 +104,7 @@ function MonthView({ year, month, onChangeView }) {
     for (const day of Object.values(dailyTotals)) {
       if (!day) continue;
       for (const [act, hrs] of Object.entries(day)) {
-        if (act !== 'PE' && hrs > 0) return true;
+        if (act !== 'PE' && act !== 'Sleep' && hrs > 0) return true;
       }
     }
     return false;
@@ -136,7 +168,7 @@ function MonthView({ year, month, onChangeView }) {
     if (view === 'pe') return Math.round((monthlyTotals.PE || 0) * 100) / 100;
     let s = 0;
     for (const id of visible) {
-      if (id === 'PE') continue; // PE is excluded from the bar/gantt sum, matches the chart
+      if (id === 'PE' || id === 'Sleep') continue; // overlays aren't activity time
       s += monthlyTotals[id] || 0;
     }
     return Math.round(s * 100) / 100;
@@ -154,7 +186,7 @@ function MonthView({ year, month, onChangeView }) {
     setVisible((prev) => {
       // If we're about to uncheck the *only* checked activity, restore all instead.
       if (prev.has(id) && prev.size === 1) {
-        return new Set(STACK_ORDER);
+        return withSleep(STACK_ORDER);
       }
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
@@ -218,11 +250,11 @@ function MonthView({ year, month, onChangeView }) {
   // Right-panel activity list — sorted descending by month total so the
   // most active item always sits on top. Zero-hour rows fall to the bottom.
   const panelActivities = useMemo(() => {
-    const source = view === 'pe' ? [PE_ACTIVITY] : ACTIVITIES;
+    const source = view === 'pe' ? [PE_ACTIVITY] : showSleep ? [...ACTIVITIES, SLEEP_ACTIVITY] : ACTIVITIES;
     return [...source]
       .filter((a) => a.label.toLowerCase().includes(search.toLowerCase()))
       .sort((a, b) => (monthlyTotals[b.id] || 0) - (monthlyTotals[a.id] || 0));
-  }, [view, search, monthlyTotals]);
+  }, [view, search, monthlyTotals, showSleep, ACTIVITIES]);
 
   // Picker is identical desktop/mobile; we just render it in different
   // locations so on phones the title sits up next to the hamburger
@@ -255,6 +287,13 @@ function MonthView({ year, month, onChangeView }) {
             </div>
             {!isMobile && picker}
             <div className="header-right">
+              {view !== 'pe' && (
+                <label className={`sleep-toggle${showSleep ? ' on' : ''}`} title="Show Withings sleep">
+                  <input type="checkbox" checked={showSleep} onChange={toggleSleep} />
+                  <span className="sleep-box" />
+                  Sleep
+                </label>
+              )}
               {/* PE-overlay toggle is only useful when (a) Gantt view is
                   active AND (b) the month actually has PE entries to
                   show. Hide the button entirely otherwise — keeps the
@@ -305,7 +344,7 @@ function MonthView({ year, month, onChangeView }) {
                   daysInMonth={daysInMonth}
                   dailyTotals={dailyTotals}
                   visible={visible}
-                  activities={ACTIVITIES}
+                  activities={showSleep ? [...ACTIVITIES, SLEEP_ACTIVITY] : ACTIVITIES}
                   active={view === 'bar'}
                   selectedRange={selectedRange}
                   onSelectRange={setSelectedRange}
@@ -342,6 +381,7 @@ function MonthView({ year, month, onChangeView }) {
                   entriesByDate={entriesByDate}
                   visible={visible}
                   showPe={showPe}
+                  showSleep={showSleep}
                   onSelectionChange={setGanttSel}
                 />
               </div>

@@ -134,7 +134,7 @@ function formatHour12(h) {
 // fits in a tighter column than "12 AM"/"2 PM".
 function formatHour24(h) { return String(h); }
 
-function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe = false, onSelectionChange }) {
+function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe = false, showSleep = false, onSelectionChange }) {
   const ym = `${year}-${String(month).padStart(2, '0')}`;
   const isMobile = useIsMobile();
 
@@ -300,6 +300,7 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
       const list = Array.isArray(all) ? all : Object.values(all);
       const filtered = list.filter((e) => {
         if (e.activity === 'PE') return showPe;     // PE only when toggled on
+        if (e.activity === 'Sleep') return showSleep && visible.has('Sleep');
         return visible.has(e.activity);
       });
       const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][
@@ -308,7 +309,7 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
       out.push({ d, dow, blocks: layoutDay(filtered) });
     }
     return out;
-  }, [ym, year, month, daysInMonth, entriesByDate, visible, showPe]);
+  }, [ym, year, month, daysInMonth, entriesByDate, visible, showPe, showSleep]);
 
   return (
     <div className="gantt-wrap" ref={wrapRef}>
@@ -346,10 +347,11 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
                     const meta = ACTIVITY_BY_ID[b.entry.activity];
                     const color = meta ? meta.color : '#888';
                     const isPe = b.entry.activity === 'PE';
+                    const isSleep = b.entry.activity === 'Sleep';
                     return (
                       <div
                         key={i}
-                        className={`entry-block${isPe ? ' pe-overlay' : ''}${
+                        className={`entry-block${isPe ? ' pe-overlay' : ''}${isSleep ? ' sleep-overlay' : ''}${
                           rects.length && !blockSelected(d, b) ? ' dimmed' : ''
                         }`}
                         onMouseEnter={(e) => { if (!dragRef.current) showTooltip(b.entry, e); }}
@@ -361,7 +363,7 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
                           left: `${(b.laneIdx / b.laneCount) * 100}%`,
                           width: `${100 / b.laneCount}%`,
                           // PE entries get their visual from CSS (cross-hatch)
-                          ...(isPe ? null : { background: color }),
+                          ...(isPe || isSleep ? null : { background: color }),
                         }}
                       />
                     );
