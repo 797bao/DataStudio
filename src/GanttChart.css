@@ -244,6 +244,10 @@
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
   }
+  /* A scrolling box is focusable in Chrome / Android WebView, and a tap draws the
+     browser's (orange) focus ring around the whole day grid (Bao's screenshot,
+     2026-12-05). It's a swipe surface on phones, not a keyboard target. */
+  .gantt-grid:focus { outline: none; }
   .gantt-grid-inner {
     min-width: 720px;        /* matches bar chart effective width */
   }

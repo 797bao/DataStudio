@@ -481,7 +481,9 @@
    bottom sheet (App.js sets .app.mobile-right-open to reveal it). */
 @media (max-width: 768px) {
   .month-view {
-    padding: 12px;
+    /* No side padding on phones: the chart runs edge to edge (Bao, 2026-12-05 - the
+       12px page padding + the card's border/padding cost ~30px of chart a side). */
+    padding: 4px 0 0;
     height: 100%;       /* full available height (panel is a drawer, not stacked) */
   }
 
@@ -517,7 +519,9 @@
      bars + y-axis labels can use the full panel width. */
   .chart-area {
     flex: 1;
-    padding: 4px 2px 2px 2px;
+    padding: 2px 0 0;
+    border: none;          /* no card frame on phones: Bar / Gantt / PE use the full width */
+    border-radius: 0;
   }
 
   /* Allow the bar/Gantt charts to be wider than viewport so each day
@@ -528,6 +532,8 @@
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
   }
+  /* Same as .gantt-grid: a tapped scroll box gets the browser's orange focus ring. */
+  .chart-pane:focus { outline: none; }
 
   /* Stats/goals/activities panel: a bottom sheet opened by the bar's
      filter button (shape + slide in App.css). Background matches the
