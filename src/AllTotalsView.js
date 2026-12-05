@@ -6,6 +6,7 @@ import { useAllDailyTotals } from './useAllDailyTotals';
 import { labelAnchor, labelAlign, labelOffset } from './labelLayout';
 import DateInput from './DateInput';
 import { useIsMobile } from './useIsMobile';
+import { MobileBarSlot } from './MobileBar';
 import './TotalsView.css';
 
 Chart.register(...registerables, ChartDataLabels);
@@ -451,37 +452,43 @@ function AllTotalsView() {
   const allChartsReady = barReady && pieReady && hbarReady;
   const titleText = (startDate || endDate) ? 'Range Totals' : 'All-Time Totals';
 
+  const rangeBar = (
+    <div className="range-bar">
+      <label>From:</label>
+      <DateInput
+        value={startDate}
+        min={span.min}
+        max={span.max}
+        onChange={onPickStart}
+      />
+      <label>To:</label>
+      <DateInput
+        value={endDate}
+        min={span.min}
+        max={span.max}
+        onChange={onPickEnd}
+      />
+      {(startDate || endDate) && (
+        <button
+          className="range-clear"
+          onClick={() => { setStartDate(''); setEndDate(''); }}
+        >
+          Clear
+        </button>
+      )}
+      <span className="range-info">
+        Showing {span.min || '—'} → {span.max || '—'} ({daysWithData} days with data)
+      </span>
+    </div>
+  );
+
   return (
     <div className="totals-view">
-      <h1 className="totals-title">{titleText}</h1>
-
-      <div className="range-bar">
-        <label>From:</label>
-        <DateInput
-          value={startDate}
-          min={span.min}
-          max={span.max}
-          onChange={onPickStart}
-        />
-        <label>To:</label>
-        <DateInput
-          value={endDate}
-          min={span.min}
-          max={span.max}
-          onChange={onPickEnd}
-        />
-        {(startDate || endDate) && (
-          <button
-            className="range-clear"
-            onClick={() => { setStartDate(''); setEndDate(''); }}
-          >
-            Clear
-          </button>
-        )}
-        <span className="range-info">
-          Showing {span.min || '—'} → {span.max || '—'} ({daysWithData} days with data)
-        </span>
-      </div>
+      {/* Phones: title + date range sit in the bottom bar instead of on top. */}
+      <MobileBarSlot slot="title"><h1 className="mobile-bar-title">{titleText}</h1></MobileBarSlot>
+      <MobileBarSlot slot="row">{rangeBar}</MobileBarSlot>
+      {!isMobile && <h1 className="totals-title">{titleText}</h1>}
+      {!isMobile && rangeBar}
 
       <div className="totals-body">
         {(!loaded || !allChartsReady) && (

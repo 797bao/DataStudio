@@ -12,6 +12,7 @@ import { useYearTotals } from './useYearTotals';
 import { useGoals } from './useGoals';
 import { labelAnchor, labelAlign, labelOffset } from './labelLayout';
 import { useIsMobile } from './useIsMobile';
+import { MobileBarSlot } from './MobileBar';
 import YearMonthPicker from './YearMonthPicker';
 import './TotalsView.css';
 
@@ -504,18 +505,22 @@ function TotalsView({ year }) {
     []
   );
 
+  const picker = (
+    <YearMonthPicker
+      year={year}
+      yearLabel="Totals"
+      selectedMonth={selectedMonth}
+      onSelect={handlePick}
+      minMonthInYear={minMonthInYear}
+      maxMonthInYear={maxMonthInYear}
+    />
+  );
+
   return (
     <div className="totals-view">
-      <h1 className="totals-title">
-        <YearMonthPicker
-          year={year}
-          yearLabel="Totals"
-          selectedMonth={selectedMonth}
-          onSelect={handlePick}
-          minMonthInYear={minMonthInYear}
-          maxMonthInYear={maxMonthInYear}
-        />
-      </h1>
+      {/* Phones: the picker sits in the bottom bar instead of on top. */}
+      <MobileBarSlot slot="title">{picker}</MobileBarSlot>
+      {!isMobile && <h1 className="totals-title">{picker}</h1>}
       <div className="totals-body">
         {/* Loading overlay floats above the (always-mounted) canvases so
             chart.js can size them correctly even before data arrives.

@@ -11,6 +11,7 @@ import {
 import { useYearTotals } from './useYearTotals';
 import { labelAnchor, labelAlign, labelOffset } from './labelLayout';
 import { useIsMobile } from './useIsMobile';
+import { MobileBarSlot } from './MobileBar';
 import YearMonthPicker from './YearMonthPicker';
 import './HoursPerDayView.css';
 
@@ -246,9 +247,8 @@ function HoursPerDayView({ year }) {
     if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; }
   }, []);
 
-  // Title is identical desktop/mobile; on phones we render it in a top
-  // bar that aligns with the hamburger button instead of inside the
-  // chart card (saves vertical space).
+  // Title + toggles are identical desktop/mobile; on phones they render
+  // in the bottom bar (MobileBarSlot) instead of inside the chart card.
   const titleEl = (
     <h1 className="hpd-title">
       <YearMonthPicker
@@ -262,23 +262,26 @@ function HoursPerDayView({ year }) {
     </h1>
   );
 
+  const header = (
+    <div className="hpd-header">
+      <div className="view-toggle">
+        <button className={mode === 'total' ? 'active' : ''} onClick={() => setMode('total')}>Total</button>
+        <button className={mode === 'daily' ? 'active' : ''} onClick={() => setMode('daily')}>Daily</button>
+      </div>
+      {!isMobile && titleEl}
+      <div className="view-toggle right-group">
+        <button className={mode === 'totalPe' ? 'active' : ''} onClick={() => setMode('totalPe')}>Total PE</button>
+        <button className={mode === 'dailyPe' ? 'active' : ''} onClick={() => setMode('dailyPe')}>Daily PE</button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="hpd-view">
-      {isMobile && (
-        <div className="hpd-mobile-topbar">{titleEl}</div>
-      )}
+      <MobileBarSlot slot="title">{titleEl}</MobileBarSlot>
+      <MobileBarSlot slot="row">{header}</MobileBarSlot>
       <div className="hpd-chart-area">
-        <div className="hpd-header">
-          <div className="view-toggle">
-            <button className={mode === 'total' ? 'active' : ''} onClick={() => setMode('total')}>Total</button>
-            <button className={mode === 'daily' ? 'active' : ''} onClick={() => setMode('daily')}>Daily</button>
-          </div>
-          {!isMobile && titleEl}
-          <div className="view-toggle right-group">
-            <button className={mode === 'totalPe' ? 'active' : ''} onClick={() => setMode('totalPe')}>Total PE</button>
-            <button className={mode === 'dailyPe' ? 'active' : ''} onClick={() => setMode('dailyPe')}>Daily PE</button>
-          </div>
-        </div>
+        {!isMobile && header}
         <div className="hpd-canvas">
           {/* Canvas is always mounted so chart.js can size & render reliably.
               Loading overlay covers it while data is in flight OR while the

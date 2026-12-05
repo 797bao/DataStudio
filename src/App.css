@@ -70,20 +70,66 @@
 .auth-btn:hover { background: #5a95f5; }
 
 /* ── Mobile shell (≤768px) ──
-   Sidebar becomes a slide-in drawer (left); per-view stats/goals/
-   activities panel becomes another drawer (right). Both share one
-   backdrop. Hamburger and right-menu button float over content. */
+   Every control sits in one bar at the BOTTOM of the screen (thumb
+   reach; in the MyStats app the WebView's bottom edge is right above the
+   app's own page row). The bar is in normal flow under .content, so the
+   page never scrolls behind it, and it stays above the backdrop and the
+   sheets so its buttons can always close what they opened.
+     row  — the active view's tabs / toggles (empty → hidden)
+     main — menu button · view title / month picker · filter button
+   The menu (sidebar) and the stats/filter panel open as bottom sheets
+   that rise from just above the bar (--mobile-bar-h, set by App.js). */
 .mobile-menu-btn { display: none; }
 .mobile-right-btn { display: none; }
 .mobile-backdrop { display: none; }
+.mobile-bottombar { display: none; }
 
 @media (max-width: 768px) {
+  .app { flex-direction: column; }
+
+  .content { flex: 1; min-height: 0; padding-bottom: 0; }
+
+  .mobile-bottombar {
+    display: block;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 110;             /* above backdrop (90) and sheets (100) */
+    background: #202124;
+    border-top: 1px solid #3c3f47;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .mobile-bottombar-row {
+    padding: 8px 12px 0;
+  }
+  .mobile-bottombar-row:empty { display: none; }
+
+  .mobile-bottombar-main {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .mobile-bottombar-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Plain-text titles (All-time pages) — same purple as the pickers. */
+  .mobile-bar-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #C58AF9;
+    text-align: center;
+    line-height: 1.1;
+  }
+
   .mobile-menu-btn,
   .mobile-right-btn {
     display: flex;
-    position: fixed;
-    top: 10px;
-    z-index: 110;             /* above drawers so the user can always close */
+    flex-shrink: 0;
     width: 40px;
     height: 40px;
     align-items: center;
@@ -97,15 +143,25 @@
     user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
-  .mobile-menu-btn { left: 10px; font-size: 22px; }
-  .mobile-right-btn { right: 10px; font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  .mobile-menu-btn { font-size: 22px; }
+  .mobile-right-btn { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
   .mobile-menu-btn:active,
   .mobile-right-btn:active { background: #3c3f47; }
 
-  /* Push the view's own header below the floating top buttons so they
-     don't collide. Each view's CSS already has its top padding/header. */
-  .content {
-    padding-top: 56px;
+  /* Popovers opened from the bar open UPWARD and stay on screen. */
+  .mobile-bottombar .ymp-list {
+    top: auto;
+    bottom: calc(100% + 6px);
+    max-height: min(320px, 60dvh);
+  }
+  .mobile-bottombar .range-bar { position: relative; }
+  .mobile-bottombar .dp { position: static; }   /* anchor popover to the range bar */
+  .mobile-bottombar .dp-popover {
+    top: auto;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 16px);
   }
 
   .app.mobile-sidebar-open .mobile-backdrop,
@@ -121,5 +177,41 @@
   @keyframes backdrop-in {
     from { opacity: 0; }
     to { opacity: 1; }
+  }
+}
+
+/* Shared bottom-sheet shape for the phone drawers: the menu (.sidebar) and
+   each view's stats/filter panel. Hidden below the bar until opened. */
+@media (max-width: 768px) {
+  .sidebar,
+  .totals-panel,
+  .hpd-panel,
+  .totals-filters {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: var(--mobile-bar-h, 0px);
+    width: auto !important;        /* beats the sidebar's inline desktop width */
+    min-width: 0 !important;
+    max-width: none;
+    max-height: calc(100% - var(--mobile-bar-h, 0px) - 48px);
+    z-index: 100;
+    border: 1px solid #3c3f47;
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.45);
+    overflow-y: auto;
+    transform: translateY(calc(100% + var(--mobile-bar-h, 0px)));
+    visibility: hidden;
+    transition: transform 0.25s ease-out, visibility 0s linear 0.25s;
+  }
+  .app.mobile-sidebar-open .sidebar,
+  .app.mobile-right-open .totals-panel,
+  .app.mobile-right-open .hpd-panel,
+  .app.mobile-right-open .totals-filters {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform 0.25s ease-out;
   }
 }

@@ -476,40 +476,25 @@
 }
 
 /* ── Mobile portrait (≤768px) ──
-   Title moves to its own topbar; chart fills the viewport; the
-   stats/goals/activities panel becomes a slide-in drawer from the
-   right (App.js sets .app.mobile-right-open to reveal it). */
+   Title + view tabs move to the bottom bar (App.js / MobileBar.js);
+   chart fills the rest; the stats/goals/activities panel becomes a
+   bottom sheet (App.js sets .app.mobile-right-open to reveal it). */
 @media (max-width: 768px) {
   .month-view {
     padding: 12px;
     height: 100%;       /* full available height (panel is a drawer, not stacked) */
   }
 
-  /* Mobile-only top bar that hosts the MonthYearPicker.
-     Negative margin-top pulls it up into the .content padding area
-     (the same vertical strip as the fixed top buttons), so title and
-     hamburger sit on the same row. Horizontal padding reserves space
-     for both the hamburger (left) and the right-drawer button. */
-  .month-mobile-topbar {
-    height: 44px;
-    margin: -56px -12px 4px -12px;
-    padding: 0 56px 0 56px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    pointer-events: none;
-  }
-  .month-mobile-topbar > * { pointer-events: auto; }
-
-  /* Header: toggle group centered with the Gantt-PE button right-pinned. */
+  /* Header (view tabs + Sleep/PE toggles) renders inside the bottom
+     bar's upper row: tabs centered, toggles right-pinned. */
   .month-header {
     display: flex;
     grid-template-columns: none;
     justify-content: center;
     align-items: center;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 0;
+    min-height: 34px;
     position: relative;
   }
   .month-header .view-toggle {
@@ -544,29 +529,14 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Right drawer: slides in from the right when toggled via the
-     top-right button on .app. */
-  .totals-panel {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 280px;
-    max-width: 85vw;
-    z-index: 100;
-    transform: translateX(100%);
-    transition: transform 0.25s ease-out;
-    box-shadow: -4px 0 16px rgba(0, 0, 0, 0.45);
-    overflow-y: auto;
-    border-radius: 0;       /* full-edge drawer, not a card */
-    padding-top: 48px;      /* room for a future close button or breathing space */
-  }
-  .app.mobile-right-open .totals-panel {
-    transform: translateX(0);
-  }
+  /* Stats/goals/activities panel: a bottom sheet opened by the bar's
+     filter button (shape + slide in App.css). Background matches the
+     old drawer's look; the list scrolls with the sheet. */
+  .totals-panel { overflow-y: auto; }
+  .totals-panel .activity-list { flex: none; overflow: visible; }
 
   /* Slightly tighter activity rows so more of the goals/activities fit
-     in the 280px-wide drawer. */
+     in the sheet. */
   .stat-value { font-size: 16px; }
   .activity-row { padding: 9px 4px; }
   .activity-name { font-size: 13px; }

@@ -19,6 +19,7 @@ import StackedBarChart from './StackedBarChart';
 import GanttChart from './GanttChart';
 import MonthYearPicker from './MonthYearPicker';
 import { useIsMobile } from './useIsMobile';
+import { MobileBarSlot } from './MobileBar';
 import './MonthView.css';
 
 function MonthView({ year, month, onChangeView }) {
@@ -256,9 +257,9 @@ function MonthView({ year, month, onChangeView }) {
       .sort((a, b) => (monthlyTotals[b.id] || 0) - (monthlyTotals[a.id] || 0));
   }, [view, search, monthlyTotals, showSleep, ACTIVITIES]);
 
-  // Picker is identical desktop/mobile; we just render it in different
-  // locations so on phones the title sits up next to the hamburger
-  // (rather than inside the chart card, eating vertical space).
+  // Picker and header are identical desktop/mobile; on phones they render
+  // in the bottom bar (title between the menu and filter buttons, view
+  // tabs + toggles in the row above) instead of at the top of the page.
   const picker = (
     <MonthYearPicker
       year={year}
@@ -272,45 +273,48 @@ function MonthView({ year, month, onChangeView }) {
     />
   );
 
+  const header = (
+    <div className="month-header">
+      <div className="view-toggle">
+        <button className={view === 'bar' ? 'active' : ''} onClick={() => setView('bar')}>Bar</button>
+        <button className={view === 'gantt' ? 'active' : ''} onClick={() => setView('gantt')}>Gantt</button>
+        <button className={view === 'pe' ? 'active' : ''} onClick={() => setView('pe')}>PE</button>
+      </div>
+      {!isMobile && picker}
+      <div className="header-right">
+        {view !== 'pe' && (
+          <label className={`sleep-toggle${showSleep ? ' on' : ''}`} title="Show Withings sleep">
+            <input type="checkbox" checked={showSleep} onChange={toggleSleep} />
+            <span className="sleep-box" />
+            Sleep
+          </label>
+        )}
+        {/* PE-overlay toggle is only useful when (a) Gantt view is
+            active AND (b) the month actually has PE entries to
+            show. Hide the button entirely otherwise — keeps the
+            header clean across desktop and mobile. */}
+        {view === 'gantt' && hasPeData && (
+          <div className="view-toggle right-group">
+            <button
+              className={showPe ? 'active' : ''}
+              onClick={() => setShowPe(v => !v)}
+              title="Show PE blocks (orange overlay)"
+            >
+              PE
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div className="month-view">
-      {isMobile && (
-        <div className="month-mobile-topbar">{picker}</div>
-      )}
+      <MobileBarSlot slot="title">{picker}</MobileBarSlot>
+      <MobileBarSlot slot="row">{header}</MobileBarSlot>
       <div className="month-body">
         <div className="chart-area">
-          <div className="month-header">
-            <div className="view-toggle">
-              <button className={view === 'bar' ? 'active' : ''} onClick={() => setView('bar')}>Bar</button>
-              <button className={view === 'gantt' ? 'active' : ''} onClick={() => setView('gantt')}>Gantt</button>
-              <button className={view === 'pe' ? 'active' : ''} onClick={() => setView('pe')}>PE</button>
-            </div>
-            {!isMobile && picker}
-            <div className="header-right">
-              {view !== 'pe' && (
-                <label className={`sleep-toggle${showSleep ? ' on' : ''}`} title="Show Withings sleep">
-                  <input type="checkbox" checked={showSleep} onChange={toggleSleep} />
-                  <span className="sleep-box" />
-                  Sleep
-                </label>
-              )}
-              {/* PE-overlay toggle is only useful when (a) Gantt view is
-                  active AND (b) the month actually has PE entries to
-                  show. Hide the button entirely otherwise — keeps the
-                  header clean across desktop and mobile. */}
-              {view === 'gantt' && hasPeData && (
-                <div className="view-toggle right-group">
-                  <button
-                    className={showPe ? 'active' : ''}
-                    onClick={() => setShowPe(v => !v)}
-                    title="Show PE blocks (orange overlay)"
-                  >
-                    PE
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+          {!isMobile && header}
 
           <div className="chart-canvas">
             {/* Spinner overlays when the active view's data hasn't loaded yet */}

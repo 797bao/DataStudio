@@ -6,6 +6,7 @@ import { useAllDailyTotals } from './useAllDailyTotals';
 import { labelAnchor, labelAlign, labelOffset } from './labelLayout';
 import DateInput from './DateInput';
 import { useIsMobile } from './useIsMobile';
+import { MobileBarSlot } from './MobileBar';
 import './HoursPerDayView.css';
 
 Chart.register(...registerables, ChartDataLabels);
@@ -202,48 +203,54 @@ function AllHoursPerDayView() {
   const titleText = (startDate || endDate) ? 'Range Hours Per Day' : 'All-Time Hours Per Day';
   const titleEl = <h1 className="hpd-title">{titleText}</h1>;
 
+  // On phones the title, toggles and date range render in the bottom bar.
+  const controls = (
+    <>
+      <div className="hpd-header">
+        <div className="view-toggle">
+          <button className={mode === 'total' ? 'active' : ''} onClick={() => setMode('total')}>Total</button>
+          <button className={mode === 'daily' ? 'active' : ''} onClick={() => setMode('daily')}>Daily</button>
+        </div>
+        {!isMobile && titleEl}
+        <div className="view-toggle right-group">
+          <button className={mode === 'totalPe' ? 'active' : ''} onClick={() => setMode('totalPe')}>Total PE</button>
+          <button className={mode === 'dailyPe' ? 'active' : ''} onClick={() => setMode('dailyPe')}>Daily PE</button>
+        </div>
+      </div>
+
+      <div className="range-bar">
+        <label>From:</label>
+        <DateInput
+          value={startDate}
+          min={span.min}
+          max={span.max}
+          onChange={onPickStart}
+        />
+        <label>To:</label>
+        <DateInput
+          value={endDate}
+          min={span.min}
+          max={span.max}
+          onChange={onPickEnd}
+        />
+        {(startDate || endDate) && (
+          <button className="range-clear" onClick={() => { setStartDate(''); setEndDate(''); }}>
+            Clear
+          </button>
+        )}
+        <span className="range-info">
+          Showing {span.min || '—'} → {span.max || '—'}
+        </span>
+      </div>
+    </>
+  );
+
   return (
     <div className="hpd-view">
-      {isMobile && (
-        <div className="hpd-mobile-topbar">{titleEl}</div>
-      )}
+      <MobileBarSlot slot="title"><h1 className="mobile-bar-title">{titleText}</h1></MobileBarSlot>
+      <MobileBarSlot slot="row">{controls}</MobileBarSlot>
       <div className="hpd-chart-area">
-        <div className="hpd-header">
-          <div className="view-toggle">
-            <button className={mode === 'total' ? 'active' : ''} onClick={() => setMode('total')}>Total</button>
-            <button className={mode === 'daily' ? 'active' : ''} onClick={() => setMode('daily')}>Daily</button>
-          </div>
-          {!isMobile && titleEl}
-          <div className="view-toggle right-group">
-            <button className={mode === 'totalPe' ? 'active' : ''} onClick={() => setMode('totalPe')}>Total PE</button>
-            <button className={mode === 'dailyPe' ? 'active' : ''} onClick={() => setMode('dailyPe')}>Daily PE</button>
-          </div>
-        </div>
-
-        <div className="range-bar">
-          <label>From:</label>
-          <DateInput
-            value={startDate}
-            min={span.min}
-            max={span.max}
-            onChange={onPickStart}
-          />
-          <label>To:</label>
-          <DateInput
-            value={endDate}
-            min={span.min}
-            max={span.max}
-            onChange={onPickEnd}
-          />
-          {(startDate || endDate) && (
-            <button className="range-clear" onClick={() => { setStartDate(''); setEndDate(''); }}>
-              Clear
-            </button>
-          )}
-          <span className="range-info">
-            Showing {span.min || '—'} → {span.max || '—'}
-          </span>
-        </div>
+        {!isMobile && controls}
 
         <div className="hpd-canvas">
           {(!loaded || !chartReady) && (
