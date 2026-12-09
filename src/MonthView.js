@@ -85,7 +85,7 @@ function MonthView({ year, month, onChangeView }) {
     return out;
   }, [activityEntries, sleep, showSleep]);
   const { goals, setGoal, removeGoal } = useGoals(ym);
-  // Days with a cardio / workout logged, for the day-count goals
+  // Days Mana / Power were checked off, for the day-count goals
   const loggedDays = useLoggedDays(year, month);
   // Loading state matches whichever view is active
   const loading = view === 'gantt' ? !entriesLoaded : !totalsLoaded;

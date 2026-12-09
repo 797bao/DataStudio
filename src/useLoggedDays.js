@@ -2,43 +2,44 @@ import { useState, useEffect } from 'react';
 import { ref, onValue } from 'firebase/database';
 import { database } from './firebase';
 
-// Which days of a month have anything in a day-keyed log:
-//   cardio/<yyyy>/<mm>/<yyyymmdd>, workouts/<yyyy>/<mm>/<yyyymmdd>
-// Feeds the day-count goals (DAY_GOALS in activities.js). Module-level cache +
-// listeners, like the other Firebase hooks, so flipping months is instant.
-const SOURCES = ['cardio', 'workouts'];
-const cache = new Map();       // `${source}/${yyyy}/${mm}` -> ['yyyymmdd', ...]
-const subscribers = new Map(); // same key -> Set<cb>
+// Which days of a month a stat was checked off: entries in stats/<stat>/Date
+// ({ date: 'yyyy-mm-dd', status: '+' | '-' | '0', ... }) whose status is '+'.
+// Feeds the day-count goals (DAY_GOALS in activities.js): Mana for cardio,
+// Power for strength. One listener per stat covers every month, so flipping
+// months is instant.
+const SOURCES = ['Mana', 'Power'];
+const cache = new Map();       // stat -> ['yyyy-mm-dd', ...] checked off, sorted
+const subscribers = new Set(); // callbacks, run on any stat change
 const fbUnsubs = new Map();
 
-function ensureListener(path) {
-  if (fbUnsubs.has(path)) return;
-  const unsub = onValue(ref(database, path), (snap) => {
-    const val = snap.val() || {};
-    const days = Object.keys(val).filter((k) => val[k] && /^\d{8}$/.test(k)).sort();
-    cache.set(path, days);
-    const subs = subscribers.get(path);
-    if (subs) for (const cb of subs) cb();
+function ensureListener(stat) {
+  if (fbUnsubs.has(stat)) return;
+  const unsub = onValue(ref(database, `stats/${stat}/Date`), (snap) => {
+    const val = snap.val() || [];
+    const list = Array.isArray(val) ? val : Object.values(val);
+    const days = [...new Set(list
+      .filter((e) => e && e.status === '+' && /^\d{4}-\d{2}-\d{2}$/.test(e.date))
+      .map((e) => e.date))].sort();
+    cache.set(stat, days);
+    for (const cb of subscribers) cb();
   });
-  fbUnsubs.set(path, unsub);
+  fbUnsubs.set(stat, unsub);
 }
 
-const pathsFor = (year, month) =>
-  SOURCES.map((s) => `${s}/${year}/${String(month).padStart(2, '0')}`);
-
 function snapshot(year, month) {
+  const prefix = `${year}-${String(month).padStart(2, '0')}-`;
   const out = { loaded: true };
-  pathsFor(year, month).forEach((p, i) => {
-    const days = cache.get(p);
+  for (const stat of SOURCES) {
+    const days = cache.get(stat);
     if (!days) out.loaded = false;
-    out[SOURCES[i]] = days || [];
-  });
+    out[stat] = (days || []).filter((d) => d.startsWith(prefix));
+  }
   return out;
 }
 
 /**
- * Returns { cardio: ['yyyymmdd'...], workouts: [...], loaded } for one month.
- * Each list holds distinct days, so its length is the day count.
+ * Returns { Mana: ['yyyy-mm-dd'...], Power: [...], loaded } for one month.
+ * Each list holds distinct checked-off days, so its length is the day count.
  */
 export function useLoggedDays(year, month) {
   const [state, setState] = useState(() => snapshot(year, month));
@@ -46,13 +47,9 @@ export function useLoggedDays(year, month) {
   useEffect(() => {
     setState(snapshot(year, month));
     const cb = () => setState(snapshot(year, month));
-    const paths = pathsFor(year, month);
-    for (const p of paths) {
-      if (!subscribers.has(p)) subscribers.set(p, new Set());
-      subscribers.get(p).add(cb);
-      ensureListener(p);
-    }
-    return () => { for (const p of paths) subscribers.get(p)?.delete(cb); };
+    subscribers.add(cb);
+    SOURCES.forEach(ensureListener);
+    return () => { subscribers.delete(cb); };
   }, [year, month]);
 
   return state;

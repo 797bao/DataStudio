@@ -34,16 +34,15 @@ export const ALL_ACTIVITIES = [...ACTIVITIES, PE_ACTIVITY, SLEEP_ACTIVITY];
 export const ACTIVITY_BY_ID = Object.fromEntries(ALL_ACTIVITIES.map(a => [a.id, a]));
 
 // Day-count goals ("20 cardio days this month"): consistency, not hours.
-// A day counts once if anything is logged that day, however many sessions.
-//   CardioDays   - cardio/<yyyy>/<mm>/<yyyymmdd>   (jogging, elliptical, ...;
-//                  the same days that earn the Mana stat)
-//   StrengthDays - workouts/<yyyy>/<mm>/<yyyymmdd> (any logged workout; the
-//                  Power stat only counts Todoist "Strength" check-offs, which
-//                  miss about half of the logged sessions)
+// Each counts the days its stat was checked off ("+" in stats/<stat>/Date),
+// so the goal always equals the stat:
+//   CardioDays   - Mana  (jogging)
+//   StrengthDays - Power (weights at home; bouldering and other logged
+//                  workouts don't count, so it doesn't read the workouts log)
 // Stored next to the hour goals: goals/<yyyy-mm>/<id> = number of days.
 export const DAY_GOALS = [
-  { id: 'CardioDays',   label: 'Daily Cardio',   short: 'cardio',   source: 'cardio',   color: '#cadcfd', labelColor: '#000' },
-  { id: 'StrengthDays', label: 'Daily Strength', short: 'strength', source: 'workouts', color: '#69a84e', labelColor: '#fff' },
+  { id: 'CardioDays',   label: 'Daily Cardio',   short: 'cardio',   source: 'Mana',  color: '#cadcfd', labelColor: '#000' },
+  { id: 'StrengthDays', label: 'Daily Strength', short: 'strength', source: 'Power', color: '#69a84e', labelColor: '#fff' },
 ];
 export const DAY_GOAL_BY_ID = Object.fromEntries(DAY_GOALS.map(g => [g.id, g]));
 
