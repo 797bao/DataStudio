@@ -248,6 +248,8 @@
      browser's (orange) focus ring around the whole day grid (Bao's screenshot,
      2026-12-05). It's a swipe surface on phones, not a keyboard target. */
   .gantt-grid:focus { outline: none; }
+  /* Tapped tooltip: long descriptions wrap instead of running off screen. */
+  .gantt-tooltip { max-width: min(260px, calc(100vw - 32px)); }
   .gantt-grid-inner {
     min-width: 720px;        /* matches bar chart effective width */
   }

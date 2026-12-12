@@ -192,6 +192,9 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
     if (left + ttRect.width > wrapRect.width - PAD) {
       left = tooltip.x - ttRect.width - OFFSET;
     }
+    // On a phone neither side may have room: keep it inside the chart.
+    left = Math.max(PAD, Math.min(left, wrapRect.width - ttRect.width - PAD));
+    top = Math.max(PAD, Math.min(top, wrapRect.height - ttRect.height - PAD));
     tt.style.top = `${top}px`;
     tt.style.left = `${left}px`;
   }, [tooltip]);
@@ -226,8 +229,19 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
     m0: Math.min(a.m, b.m), m1: Math.max(a.m, b.m),
   });
 
+  // Phones: a tap shows the tooltip (there is no hover). A tap's events run
+  // pointerdown(touch) … mouseover, mousemove, mousedown, mouseup, click; the
+  // browser's mousedown used to clear the tooltip the moment it appeared.
+  // So a touch press neither clears it nor starts a drag-select; tapping a
+  // block shows its tooltip, tapping empty chart space hides it.
+  const touchRef = useRef(false);
+  const onPointerDown = (e) => { touchRef.current = e.pointerType === 'touch'; };
+  const onGridClick = (e) => {
+    if (touchRef.current && !e.target.closest('.entry-block')) setTooltip(null);
+  };
+
   const onMouseDown = (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || touchRef.current) return;
     const pt = pointToCell(e.clientX, e.clientY);
     if (!pt) return;
     e.preventDefault(); // no text selection while dragging
@@ -324,7 +338,7 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
       </div>
 
       <div className="gantt-grid">
-        <div className="gantt-grid-inner" onMouseDown={onMouseDown}>
+        <div className="gantt-grid-inner" onPointerDown={onPointerDown} onMouseDown={onMouseDown} onClick={onGridClick}>
           <div className="gantt-grid-bg">
             {HOUR_TICKS.slice(1, -1).map((h) => (
               <div key={h} className="hgrid" style={{ top: `${(h / 24) * 100}%` }} />
@@ -357,6 +371,7 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
                         onMouseEnter={(e) => { if (!dragRef.current) showTooltip(b.entry, e); }}
                         onMouseMove={(e) => { if (!dragRef.current) showTooltip(b.entry, e); }}
                         onMouseLeave={() => setTooltip(null)}
+                        onClick={(e) => { if (touchRef.current) showTooltip(b.entry, e); }}
                         style={{
                           top: `${(b.startMin / 1440) * 100}%`,
                           height: `${((b.endMin - b.startMin) / 1440) * 100}%`,
