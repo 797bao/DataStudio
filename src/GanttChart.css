@@ -295,5 +295,16 @@
 .sel-time.start.inside { top: 2px; transform: none; }
 .sel-time.end.inside { bottom: 2px; transform: none; }
 .sel-time.right { left: auto; right: 0; }
+/* The mouse one sits on the hour axis, right-aligned like the hour labels, covering
+   the one under it. */
+.gantt-cursor-time {
+  left: auto;
+  right: 0;
+  transform: translateY(-50%);
+  background: #202124;
+  font-size: 10px;
+  padding: 2px 3px;
+  font-variant-numeric: tabular-nums;
+}
 
 .entry-block.dimmed { opacity: 0.3; }
