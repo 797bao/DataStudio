@@ -249,6 +249,35 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
     setTooltip(null);
   };
 
+  // The time under the mouse (snapped to 15 min, like a drag), next to the cursor, so a
+  // selection can start at the right spot. Moved directly on the element: no re-render per
+  // mouse move. Hidden while a drag shows its own start / end times, off the track, and on touch.
+  const cursorRef = useRef(null);
+  const hideCursorTime = () => { if (cursorRef.current) cursorRef.current.style.display = 'none'; };
+  const onGridMove = (e) => {
+    const el = cursorRef.current;
+    const track = colsRef.current && colsRef.current.querySelector('.gantt-track');
+    if (!el || !track) return;
+    const t = track.getBoundingClientRect();
+    if (touchRef.current || dragRef.current?.moved || e.clientY < t.top || e.clientY > t.bottom) {
+      hideCursorTime();
+      return;
+    }
+    const pt = pointToCell(e.clientX, e.clientY);
+    if (!pt) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - box.left;
+    const y = e.clientY - box.top;
+    el.textContent = formatMinAmPm(pt.m);
+    el.style.display = 'block';
+    let left = x + 12;
+    let top = y - el.offsetHeight - 6;            // up-right of the cursor; the entry tooltip goes down-right
+    if (left + el.offsetWidth > box.width - 4) left = x - 12 - el.offsetWidth;
+    if (top < 2) top = y + 18;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  };
+
   useEffect(() => {
     const move = (e) => {
       const drag = dragRef.current;
@@ -338,7 +367,15 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
       </div>
 
       <div className="gantt-grid">
-        <div className="gantt-grid-inner" onPointerDown={onPointerDown} onMouseDown={onMouseDown} onClick={onGridClick}>
+        <div
+          className="gantt-grid-inner"
+          onPointerDown={onPointerDown}
+          onMouseDown={onMouseDown}
+          onMouseMove={onGridMove}
+          onMouseLeave={hideCursorTime}
+          onClick={onGridClick}
+        >
+          <div ref={cursorRef} className="gantt-cursor-time" style={{ display: 'none' }} />
           <div className="gantt-grid-bg">
             {HOUR_TICKS.slice(1, -1).map((h) => (
               <div key={h} className="hgrid" style={{ top: `${(h / 24) * 100}%` }} />

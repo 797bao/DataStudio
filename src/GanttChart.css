@@ -274,10 +274,13 @@
 }
 .gantt-sel-rect.draft { border-style: dashed; }
 
-/* Start / end time of the box being dragged. */
-.sel-time {
+/* Start / end time of the box being dragged, and the time under the mouse. */
+.sel-time,
+.gantt-cursor-time {
   position: absolute;
   left: 0;
+  z-index: 7;
+  pointer-events: none;
   color: #b5e61d;
   background: rgba(0, 0, 0, 0.8);
   font-size: 11px;
