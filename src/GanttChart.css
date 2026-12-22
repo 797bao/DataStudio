@@ -274,4 +274,23 @@
 }
 .gantt-sel-rect.draft { border-style: dashed; }
 
+/* Start / end time of the box being dragged. */
+.sel-time {
+  position: absolute;
+  left: 0;
+  color: #b5e61d;
+  background: rgba(0, 0, 0, 0.8);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.sel-time.start { top: -4px; transform: translateY(-100%); }
+.sel-time.end { bottom: -4px; transform: translateY(100%); }
+.sel-time.start.inside { top: 2px; transform: none; }
+.sel-time.end.inside { bottom: 2px; transform: none; }
+.sel-time.right { left: auto; right: 0; }
+
 .entry-block.dimmed { opacity: 0.3; }

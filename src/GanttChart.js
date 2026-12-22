@@ -395,7 +395,18 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
           {rects.map((r, i) => (
             <div key={i} className="gantt-sel-rect" style={rectStyle(r)} />
           ))}
-          {draft && <div className="gantt-sel-rect draft" style={rectStyle(draft)} />}
+          {draft && (
+            // Dragging: the box's start and end times, just outside its top and bottom edges
+            // (inside near midnight, right-aligned at the month's end, so nothing is clipped).
+            <div className="gantt-sel-rect draft" style={rectStyle(draft)}>
+              <span className={`sel-time start${draft.m0 < 60 ? ' inside' : ''}${draft.d1 > daysInMonth - 3 ? ' right' : ''}`}>
+                {formatMinAmPm(draft.m0)}
+              </span>
+              <span className={`sel-time end${draft.m1 > 1380 ? ' inside' : ''}${draft.d1 > daysInMonth - 3 ? ' right' : ''}`}>
+                {formatMinAmPm(draft.m1)}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -426,6 +437,11 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
       )}
     </div>
   );
+}
+
+// Minutes since midnight -> '8:45 AM' (1440 -> '12:00 AM').
+function formatMinAmPm(min) {
+  return formatTimeAmPm(`${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`);
 }
 
 function durationHours(entry) {
