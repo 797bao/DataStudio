@@ -261,7 +261,9 @@ function GanttChart({ year, month, daysInMonth, entriesByDate, visible, showPe =
     const track = colsRef.current && colsRef.current.querySelector('.gantt-track');
     if (!el || !track || !axisRef.current) return;
     const t = track.getBoundingClientRect();
-    if (touchRef.current || dragRef.current?.moved || e.clientY < t.top || e.clientY > t.bottom) {
+    // Only over empty space, where a drag would start: a block's tooltip already has its times.
+    const overBlock = !dragRef.current && e.target.closest('.entry-block');
+    if (touchRef.current || dragRef.current?.moved || overBlock || e.clientY < t.top || e.clientY > t.bottom) {
       hideCursorTime();
       return;
     }

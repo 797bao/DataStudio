@@ -295,15 +295,19 @@
 .sel-time.start.inside { top: 2px; transform: none; }
 .sel-time.end.inside { bottom: 2px; transform: none; }
 .sel-time.right { left: auto; right: 0; }
-/* The mouse one sits on the hour axis, right-aligned like the hour labels, covering
-   the one under it. */
+/* The mouse one sits on the hour axis and looks like an hour label, just a dimmer green
+   (a bold chip moving with every mouse move was annoying). The panel-coloured background
+   only hides the hour label underneath. */
 .gantt-cursor-time {
   left: auto;
-  right: 0;
+  right: 1px;
   transform: translateY(-50%);
   background: #202124;
+  color: rgba(181, 230, 29, 0.75);
   font-size: 10px;
-  padding: 2px 3px;
+  font-weight: 400;
+  letter-spacing: 0.2px;
+  padding: 1px 3px;
   font-variant-numeric: tabular-nums;
 }
 
