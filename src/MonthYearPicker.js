@@ -50,6 +50,27 @@ function MonthYearPicker({
     return out;
   }, [minYear, minMonthInMinYear, currentYear, currentMonth]);
 
+  // Swipe the label: left = next month, right = previous month (only months the list offers).
+  const touch = useRef(null);
+  const swiped = useRef(0);
+  const step = (d) => {
+    let y = year, m = month + d;
+    if (m < 1) { m = 12; y -= 1; } else if (m > 12) { m = 1; y += 1; }
+    const k = y * 12 + m;
+    if (k < minYear * 12 + minMonthInMinYear || k > currentYear * 12 + currentMonth) return;
+    onSelect(y, m);
+  };
+  const onTouchStart = (e) => { const p = e.touches[0]; touch.current = { x: p.clientX, y: p.clientY }; };
+  const onTouchEnd = (e) => {
+    const s = touch.current; touch.current = null;
+    if (!s) return;
+    const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    swiped.current = Date.now(); // the tap that ends a swipe must not open the list
+    setOpen(false);
+    step(dx < 0 ? 1 : -1);
+  };
+
   // When the popover opens, scroll the active item into view.
   useEffect(() => {
     if (!open || !listRef.current) return;
@@ -59,7 +80,13 @@ function MonthYearPicker({
 
   return (
     <div className="ymp" ref={ref}>
-      <button className="ymp-trigger" onClick={() => setOpen((o) => !o)} type="button">
+      <button
+        className="ymp-trigger"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onClick={() => { if (Date.now() - swiped.current < 500) return; setOpen((o) => !o); }}
+        type="button"
+      >
         {MONTH_NAMES[month - 1]} {year}
         <span className="ymp-caret">▾</span>
       </button>
